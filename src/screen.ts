@@ -37,10 +37,20 @@ export function drawPhone(canvas: HTMLCanvasElement, time: number) {
   ctx.strokeStyle='#c2c2c2';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(325,575);ctx.lineTo(980,575);ctx.moveTo(-25,639);ctx.lineTo(665,639);ctx.stroke();
 }
 type Point = {x:number;y:number};
+// Increase this to exaggerate the lens; 0 keeps only the original camera warp.
+export const FISHEYE_STRENGTH = 1.15;
 export function project(x: number, y: number, time: number): Point {
   const settle = ease(time / .53),nx = (x - 600) / 660,bend = 1 - nx * nx;
-  let px = (x - 60) + 11 * Math.sin((y / 1200) * Math.PI) * nx;
+  // Equidistant horizontal projection expands central letters and compresses
+  // the edges while preserving the screen's left/right extent.
+  const lensX = Math.atan(nx * FISHEYE_STRENGTH) / Math.atan(FISHEYE_STRENGTH);
+  let px = 540 + 660 * lensX + 11 * Math.sin((y / 1200) * Math.PI) * nx;
   let py = y + (80 + 140 * Math.exp(-Math.pow((y - 500) / 150, 2))) * bend * ((y - 580) / 250);
+  // Strong spherical bulge: upper rows bow upward and lower rows downward.
+  // Smoothly engage below the header so the contact stays inside the frame.
+  const lensBlend = clamp((y - 420) / 140);
+  const smoothBlend = lensBlend * lensBlend * (3 - 2 * lensBlend);
+  py += 95 * FISHEYE_STRENGTH * bend * Math.tanh((y - 640) / 150) * smoothBlend;
   py -= .12 * (x - 600) * clamp((y - 600) / 210);
   const angle = .085 * settle,dx = px - 540, dy = py - 550;
   px = 540 + dx * Math.cos(angle) - dy * Math.sin(angle) + 8 * settle;
@@ -62,7 +72,7 @@ function triangle(ctx:CanvasRenderingContext2D, source:HTMLCanvasElement, a:Poin
 }
 export function warpPhone(canvas:HTMLCanvasElement, source:HTMLCanvasElement, time:number) {
   const ctx=canvas.getContext('2d')!;ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);
-  const step=30;
+  const step=20;
   for(let y=0;y<1200;y+=step) for(let x=0;x<1200;x+=step) {
     const a={x,y},b={x:x+step,y},c={x:x+step,y:y+step},d={x,y:y+step};
     const pa=project(a.x,a.y,time),pb=project(b.x,b.y,time),pc=project(c.x,c.y,time),pd=project(d.x,d.y,time);
@@ -73,3 +83,4 @@ export function warpPhone(canvas:HTMLCanvasElement, source:HTMLCanvasElement, ti
   const vignette=ctx.createRadialGradient(520,490,180,520,490,790);
   vignette.addColorStop(0,'rgba(0,0,0,0)');vignette.addColorStop(.68,'rgba(0,0,0,.09)');vignette.addColorStop(1,'rgba(0,0,0,.62)');ctx.fillStyle=vignette;ctx.fillRect(0,0,1080,1102);
 }
+

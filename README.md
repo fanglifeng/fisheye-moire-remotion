@@ -25,7 +25,7 @@ Outputs are `out/preview.png` and `out/fisheye.mp4`. The composition is 1080 × 
 
 - `src/FisheyeMessage.tsx` loads the bundled font and paints the deterministic frame using `useCurrentFrame()`.
 - `src/screen.ts` draws editable SMS text, contact silhouette, status icons, rounded message bubble, date underlines and the yellow highlight.
-- `project()` applies a curved screen warp and a camera roll that settles over the opening half second. A triangle mesh warps the complete screen, including its type.
+- `project()` combines an arctangent horizontal lens projection (central magnification and compressed edges), a strong spherical bulge, and a camera roll that settles over the opening half second. A 20-pixel triangle mesh warps the complete screen, including its type. The `FISHEYE_STRENGTH` constant in `src/screen.ts` controls the added lens distortion; the current default is 1.15. The header transition is smoothed to keep the mapping free of folds.
 - The highlight reveals over roughly 0.84–1.54 seconds. Fine scanlines, curved interference bands and radial edge shading create the screen texture and vignette.
 - `src/Root.tsx` defines timing and output dimensions. `remotion.config.ts` defines export quality.
 
