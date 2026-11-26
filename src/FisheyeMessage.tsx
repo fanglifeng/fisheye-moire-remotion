@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {AbsoluteFill, cancelRender, continueRender, delayRender, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
-import {drawPhone, warpPhone} from './screen';
+import {drawPhone, warpPhone, SCREEN_TEXTURE} from './screen';
 export const FisheyeMessage: React.FC = () => {
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
@@ -15,7 +15,7 @@ export const FisheyeMessage: React.FC = () => {
     if (!ready || !canvas.current) return;
     const handle = delayRender('Painting fisheye frame');
     try {
-      const texture = document.createElement('canvas');texture.width = 1200;texture.height = 1200;
+      const texture = document.createElement('canvas');texture.width = SCREEN_TEXTURE.width;texture.height = SCREEN_TEXTURE.height;
       drawPhone(texture, frame / fps);warpPhone(canvas.current, texture, frame / fps);continueRender(handle);
     } catch (error) { cancelRender(error); }
   }, [ready, frame, fps]);

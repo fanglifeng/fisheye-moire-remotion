@@ -25,7 +25,7 @@ Outputs are `out/preview.png` and `out/fisheye.mp4`. The composition is 1080 × 
 
 - `src/FisheyeMessage.tsx` loads the bundled font and paints the deterministic frame using `useCurrentFrame()`.
 - `src/screen.ts` draws editable SMS text, contact silhouette, status icons, rounded message bubble, date underlines and the yellow highlight.
-- `project()` combines an arctangent horizontal lens projection (central magnification and compressed edges), a strong spherical bulge, and a camera roll that settles over the opening half second. A 20-pixel triangle mesh warps the complete screen, including its type. The `FISHEYE_STRENGTH` constant in `src/screen.ts` controls the added lens distortion; the current default is 1.15. The header transition is smoothed to keep the mapping free of folds.
+- `project()` combines an arctangent horizontal lens projection (central magnification and compressed edges), a strong spherical bulge, and a perspective camera turn from 0.18 to 0.80 seconds. A 20-pixel triangle mesh warps the complete screen, including its type. The `FISHEYE_STRENGTH` constant in `src/screen.ts` controls the added lens distortion; the current default is 1.15. The header transition is smoothed to keep the mapping free of folds. `CAMERA_MOTION` controls the clockwise roll (0.20 rad / 11.46 degrees), right-edge-receding yaw (0.58 rad / 33.23 degrees), pitch, and turn interval. Smoothstep easing preserves a short frontal hold, then settles without reversing. Texture overscan prevents the larger camera turn from revealing an artificial top/right edge.
 - The highlight reveals over roughly 0.84–1.54 seconds. Fine scanlines, curved interference bands and radial edge shading create the screen texture and vignette.
 - `src/Root.tsx` defines timing and output dimensions. `remotion.config.ts` defines export quality.
 
@@ -33,7 +33,7 @@ The video is reconstructed from shapes and text, not embedded reference footage.
 
 ## Reference observations
 
-The approximately two-second reference is a single continuous close-up. The message fills the middle of the frame, the contact header sits above it, and the lower portion stays black. The initial nearly level view rolls slightly clockwise and shifts upward, then remains steady while a yellow highlight grows across “浙大”. There are no cuts or scene transitions. The design uses light sans-serif Chinese text, a charcoal bubble, a near-black header, a blue unread badge, and mustard-yellow highlighting.
+The approximately two-second reference is a single continuous close-up. The message fills the middle of the frame, the contact header sits above it, and the lower portion stays black. The initial nearly level view turns clockwise with the right side receding and shifts upward, then remains steady while a yellow highlight grows across “浙大”. There are no cuts or scene transitions. The design uses light sans-serif Chinese text, a charcoal bubble, a near-black header, a blue unread badge, and mustard-yellow highlighting.
 
 ## Assets and privacy
 

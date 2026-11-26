@@ -1,4 +1,5 @@
 /** All geometry is authored here; no reference image/video is used at runtime. */
+export const SCREEN_TEXTURE = {width: 1800, height: 1500, topOverscan: 300};
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const ease = (x: number) => 1 - Math.pow(1 - clamp(x), 3);
 const text = (ctx: CanvasRenderingContext2D, value: string, x: number, y: number, size: number, color = '#d5d5d5') => {
@@ -6,8 +7,9 @@ const text = (ctx: CanvasRenderingContext2D, value: string, x: number, y: number
 };
 export function drawPhone(canvas: HTMLCanvasElement, time: number) {
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 1200, 1200);
-  ctx.fillStyle = '#111113'; ctx.fillRect(0, 0, 1200, 350);
+  ctx.translate(0, SCREEN_TEXTURE.topOverscan);
+  ctx.fillStyle = '#000'; ctx.fillRect(0, -SCREEN_TEXTURE.topOverscan, canvas.width, canvas.height);
+  ctx.fillStyle = '#111113'; ctx.fillRect(0, -SCREEN_TEXTURE.topOverscan, canvas.width, 350 + SCREEN_TEXTURE.topOverscan);
   ctx.fillStyle = '#7e858e'; ctx.beginPath(); ctx.ellipse(650, 203, 84, 47, .18, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#e0e2e5'; ctx.beginPath(); ctx.ellipse(650, 190, 29, 18, .18, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.ellipse(650, 229, 52, 15, .18, Math.PI, Math.PI * 2); ctx.fill();
@@ -39,8 +41,30 @@ export function drawPhone(canvas: HTMLCanvasElement, time: number) {
 type Point = {x:number;y:number};
 // Increase this to exaggerate the lens; 0 keeps only the original camera warp.
 export const FISHEYE_STRENGTH = 1.15;
+// Reference motion: frontal hold, clockwise roll, right edge receding.
+// Angles are radians; positive roll is clockwise in canvas coordinates.
+export const CAMERA_MOTION = {
+  startSeconds: 0.18,
+  endSeconds: 0.80,
+  roll: 0.20,
+  yaw: 0.58,
+  pitch: -0.06,
+  focalLength: 1450,
+};
+export function cameraPose(time: number) {
+  const phase = clamp((time - CAMERA_MOTION.startSeconds) /
+    (CAMERA_MOTION.endSeconds - CAMERA_MOTION.startSeconds));
+  const progress = phase * phase * (3 - 2 * phase);
+  return {
+    progress,
+    roll: CAMERA_MOTION.roll * progress,
+    yaw: CAMERA_MOTION.yaw * progress,
+    pitch: CAMERA_MOTION.pitch * progress,
+  };
+}
 export function project(x: number, y: number, time: number): Point {
-  const settle = ease(time / .53),nx = (x - 600) / 660,bend = 1 - nx * nx;
+  const pose = cameraPose(time);
+  const settle = pose.progress,nx = (x - 600) / 660,bend = Math.max(0, 1 - nx * nx);
   // Equidistant horizontal projection expands central letters and compresses
   // the edges while preserving the screen's left/right extent.
   const lensX = Math.atan(nx * FISHEYE_STRENGTH) / Math.atan(FISHEYE_STRENGTH);
@@ -52,9 +76,18 @@ export function project(x: number, y: number, time: number): Point {
   const smoothBlend = lensBlend * lensBlend * (3 - 2 * lensBlend);
   py += 95 * FISHEYE_STRENGTH * bend * Math.tanh((y - 640) / 150) * smoothBlend;
   py -= .12 * (x - 600) * clamp((y - 600) / 210);
-  const angle = .085 * settle,dx = px - 540, dy = py - 550;
-  px = 540 + dx * Math.cos(angle) - dy * Math.sin(angle) + 8 * settle;
-  py = 550 + dx * Math.sin(angle) + dy * Math.cos(angle) + (20 - 85 * clamp((y - 200) / 300)) * settle;
+  // Rotate the curved phone in 3D before projecting to the viewport.
+  // Positive yaw places its right edge farther from the virtual camera.
+  const dx = px - 540, dy = py - 550;
+  const yawX = dx * Math.cos(pose.yaw);
+  const yawZ = dx * Math.sin(pose.yaw);
+  const pitchY = dy * Math.cos(pose.pitch) - yawZ * Math.sin(pose.pitch);
+  const depth = dy * Math.sin(pose.pitch) + yawZ * Math.cos(pose.pitch);
+  const perspective = CAMERA_MOTION.focalLength / (CAMERA_MOTION.focalLength + depth);
+  const rollX = yawX * Math.cos(pose.roll) - pitchY * Math.sin(pose.roll);
+  const rollY = yawX * Math.sin(pose.roll) + pitchY * Math.cos(pose.roll);
+  px = 540 + rollX * perspective - 12 * settle;
+  py = 550 + rollY * perspective + (20 - 85 * clamp((y - 200) / 300)) * settle;
   return {x:px, y:py};
 }
 function triangle(ctx:CanvasRenderingContext2D, source:HTMLCanvasElement, a:Point,b:Point,c:Point, u:Point,v:Point,w:Point) {
@@ -73,9 +106,9 @@ function triangle(ctx:CanvasRenderingContext2D, source:HTMLCanvasElement, a:Poin
 export function warpPhone(canvas:HTMLCanvasElement, source:HTMLCanvasElement, time:number) {
   const ctx=canvas.getContext('2d')!;ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);
   const step=20;
-  for(let y=0;y<1200;y+=step) for(let x=0;x<1200;x+=step) {
+  for(let y=0;y<source.height;y+=step) for(let x=0;x<source.width;x+=step) {
     const a={x,y},b={x:x+step,y},c={x:x+step,y:y+step},d={x,y:y+step};
-    const pa=project(a.x,a.y,time),pb=project(b.x,b.y,time),pc=project(c.x,c.y,time),pd=project(d.x,d.y,time);
+    const pa=project(a.x,a.y-SCREEN_TEXTURE.topOverscan,time),pb=project(b.x,b.y-SCREEN_TEXTURE.topOverscan,time),pc=project(c.x,c.y-SCREEN_TEXTURE.topOverscan,time),pd=project(d.x,d.y-SCREEN_TEXTURE.topOverscan,time);
     triangle(ctx,source,a,b,c,pa,pb,pc);triangle(ctx,source,a,c,d,pa,pc,pd);
   }
   for(let y=0;y<1102;y+=2){ctx.fillStyle=`rgba(0,0,0,${.035+.025*Math.sin(y*.19+time*.9)})`;ctx.fillRect(0,y,1080,1);}
@@ -83,4 +116,5 @@ export function warpPhone(canvas:HTMLCanvasElement, source:HTMLCanvasElement, ti
   const vignette=ctx.createRadialGradient(520,490,180,520,490,790);
   vignette.addColorStop(0,'rgba(0,0,0,0)');vignette.addColorStop(.68,'rgba(0,0,0,.09)');vignette.addColorStop(1,'rgba(0,0,0,.62)');ctx.fillStyle=vignette;ctx.fillRect(0,0,1080,1102);
 }
+
 
